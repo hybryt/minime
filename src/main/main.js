@@ -13,6 +13,7 @@ const shellMenu = require('./shell');
 const presets = require('./presets');
 const decode = require('./engine/decode');
 const upscale = require('./engine/upscale');
+const pdf = require('./engine/pdf');
 
 const SITE = 'https://alanmore.com.br';
 const RENDERER = path.join(__dirname, '..', 'renderer', 'index.html');
@@ -26,6 +27,9 @@ const PORTABLE_EXE = process.env.PORTABLE_EXECUTABLE_FILE || null;
 const EXE_PATH = PORTABLE_EXE || process.execPath;
 
 app.setAppUserModelId('br.com.alanmore.minime');
+// Teste automatizado com perfil próprio (MINIME_PROFILE=pasta): não encosta nas preferências de quem usa o app
+// e roda junto do MINIME instalado (a trava de "uma janela só" é por perfil).
+if (process.env.MINIME_PROFILE) app.setPath('userData', path.resolve(process.env.MINIME_PROFILE));
 
 // Mac: arquivos chegam pelo Finder ("Abrir com", arrastar no ícone do Dock), não pela linha de comando.
 let started = false;
@@ -286,7 +290,7 @@ const macServices = () => require('./mac-services');
 
 // Itens das Ações Rápidas: os mesmos atalhos do menu do Windows, mais "Abrir no MINIME".
 // O Finder liga e desliga cada item pelo título: título repetido entre tipos ganha o tipo no fim.
-const CAT_TITLE = { image: 'imagem', video: 'vídeo', audio: 'áudio' };
+const CAT_TITLE = { image: 'imagem', video: 'vídeo', audio: 'áudio', pdf: 'PDF' };
 function macItems(menu) {
   const items = [];
   const count = new Map();
@@ -303,7 +307,7 @@ function macItems(menu) {
 }
 // Extensões que o Mac às vezes não reconhece como vídeo ou áudio (.mkv, .webm, .opus sem VLC instalado).
 function macExtensions() {
-  return { image: F.IMAGE_IN, video: F.VIDEO_IN.filter((e) => e !== 'ts'), audio: F.AUDIO_IN };
+  return { image: F.IMAGE_IN, video: F.VIDEO_IN.filter((e) => e !== 'ts'), audio: F.AUDIO_IN, pdf: F.PDF_IN };
 }
 function macAppPath() {
   // .../MINIME.app/Contents/MacOS/MINIME -> .../MINIME.app
@@ -399,8 +403,9 @@ app.on('before-quit', (e) => {
     ff.killAll();
     const t0 = Date.now();
     upscale.killAll();
+    pdf.killAll();
     const wait = () => {
-      if (jobs.busyCount() === 0 || Date.now() - t0 > 3000) { ff.killAll(); upscale.killAll(); jobs.cleanupPartials(); app.quit(); }
+      if (jobs.busyCount() === 0 || Date.now() - t0 > 3000) { ff.killAll(); upscale.killAll(); pdf.killAll(); jobs.cleanupPartials(); app.quit(); }
       else setTimeout(wait, 40);
     };
     wait();
@@ -408,11 +413,12 @@ app.on('before-quit', (e) => {
   }
   ff.killAll();
   upscale.killAll();
+  pdf.killAll();
   jobs.cleanupPartials();
 });
 // Tudo que é temporário some junto: quadros de vídeo, fotos ampliadas, HEIC e RAW decodificados.
-app.on('will-quit', () => { ff.killAll(); upscale.killAll(); jobs.cleanupPartials(); decode.cleanup(); decode.cleanupWork(); });
-process.on('exit', () => { ff.killAll(); upscale.killAll(); });
+app.on('will-quit', () => { ff.killAll(); upscale.killAll(); pdf.killAll(); jobs.cleanupPartials(); decode.cleanup(); decode.cleanupWork(); });
+process.on('exit', () => { ff.killAll(); upscale.killAll(); pdf.killAll(); });
 
 // ---------- IPC ----------
 
@@ -464,10 +470,11 @@ ipcMain.handle('dialog:files', async (e) => {
     title: 'Escolher arquivos',
     properties: ['openFile', 'multiSelections'],
     filters: [
-      { name: 'Imagens, vídeos e áudios', extensions: F.ALL_IN },
+      { name: 'Imagens, vídeos, áudios e PDFs', extensions: F.ALL_IN },
       { name: 'Imagens', extensions: F.IMAGE_IN },
       { name: 'Vídeos', extensions: F.VIDEO_IN },
       { name: 'Áudios', extensions: F.AUDIO_IN },
+      { name: 'PDFs', extensions: F.PDF_IN },
     ],
   });
   return r.canceled ? [] : r.filePaths;

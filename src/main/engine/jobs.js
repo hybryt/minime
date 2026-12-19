@@ -10,12 +10,14 @@ const av = require('./av');
 const up = require('./upscale');
 const { upscaleVideo } = require('./upscale-video');
 const decode = require('./decode');
+const pdf = require('./pdf');
 
 const os = require('node:os');
 
 const items = new Map(); // id -> item
 const estimateCache = new Map(); // chave -> bytes
 const inFlight = new Set(); // arquivos de saída sendo gravados agora (apagados se o app fechar no meio)
+const inFlightDirs = new Set(); // pastas de páginas de PDF criadas agora (somem inteiras se o app fechar no meio)
 let hw = null;
 
 function setHardware(h) { hw = h; }
@@ -55,6 +57,7 @@ function fmtDuration(s) {
 
 function describe(item) {
   const i = item.info;
+  if (item.category === 'pdf') return `${i.pages} ${i.pages === 1 ? 'página' : 'páginas'} · ${pdf.paperName(i.width, i.height)}`;
   // RAW: o MINIME usa a foto que a câmera grava junto (algumas, como a Sony, guardam uma versão menor).
   if (item.category === 'image') return `${i.width} × ${i.height}${i.pages > 1 ? ` · ${i.pages} quadros` : ''}${F.isRaw(F.canonical(item.ext)) ? ' · foto da câmera' : ''}`;
   if (item.category === 'video') {
@@ -72,7 +75,7 @@ async function probeOne(p) {
   const id = crypto.createHash('sha1').update(p.toLowerCase()).digest('hex').slice(0, 12);
   const base = { id, path: p, name: path.basename(p), ext, category, size };
   try {
-    const info = category === 'image' ? await img.probeImage(p, ext) : await ff.probe(p);
+    const info = category === 'image' ? await img.probeImage(p, ext) : category === 'pdf' ? await pdf.probe(p) : await ff.probe(p);
     if (category === 'video' && !info.video) throw new Error('Não encontrei a faixa de vídeo nesse arquivo.');
     if (category === 'audio' && !info.audio.length) throw new Error('Não encontrei áudio nesse arquivo.');
     const item = { ...base, info, ok: true };
@@ -92,7 +95,8 @@ function publicItem(it) {
   return {
     id: it.id, path: it.path, name: it.name, ext: it.ext, category: it.category, size: it.size,
     ok: it.ok, error: it.error || null, meta: it.meta, targets: it.targets, defaultTarget: it.defaultTarget,
-    hasAudio: it.info ? (it.category === 'image' ? false : it.info.audio.length > 0) : false,
+    hasAudio: it.info ? (['image', 'pdf'].includes(it.category) ? false : it.info.audio.length > 0) : false,
+    pages: it.category === 'pdf' && it.info ? it.info.pages : undefined,
     hasCover: it.info ? !!it.info.hasCover : false,
     alpha: it.category === 'image' && it.info ? !!it.info.hasAlpha : false,
   };
@@ -110,8 +114,8 @@ async function thumb(id) {
   const it = items.get(id);
   if (!it || !it.ok) return null;
   try {
-    if (it.category === 'image') {
-      const b = await img.thumbnail(it.path, it.ext, 160);
+    if (it.category === 'image' || it.category === 'pdf') {
+      const b = it.category === 'pdf' ? await pdf.thumbnail(it.path, 160) : await img.thumbnail(it.path, it.ext, 160);
       return `data:image/webp;base64,${b.toString('base64')}`;
     }
     const b = await ff.thumbnail(it.path, it.info, 160);
@@ -141,6 +145,7 @@ function friendlyError(e) {
   if (/EACCES|EPERM|Permission denied/i.test(m)) return 'Sem permissão pra gravar nessa pasta.';
   if (/ENOSPC|No space left/i.test(m)) return 'Disco cheio.';
   if (/Cancelado/i.test(m)) return 'Cancelado.';
+  if (e && e.code && /PDF/.test(m)) return m;
   return m.length > 180 ? `${m.slice(0, 180)}…` : m;
 }
 
@@ -171,10 +176,12 @@ async function estimate(jobs, settings, key = 'default') {
   const stale = () => estimateGens.get(key) !== gen;
   const result = {};
   const imageJobs = [];
+  const pdfJobs = [];
   for (const j of jobs) {
     const it = items.get(j.id);
     if (!it || !it.ok) continue;
     const kind = av.outputKind(it.category, j.target);
+    if (kind === 'pdf' || it.category === 'pdf') { pdfJobs.push({ it, target: j.target }); continue; }
     if (kind === 'image') { imageJobs.push({ it, target: j.target }); continue; }
     try {
       const avIt = await asAvItem(it);
@@ -206,6 +213,19 @@ async function estimate(jobs, settings, key = 'default') {
   });
   if (stale()) return { stale: true };
 
+  // PDF: cada um é medido de verdade (com cache), dois por vez.
+  await pool(pdfJobs, 2, async ({ it, target }) => {
+    if (stale()) return;
+    const key = pdfKey(it, target, settings);
+    if (estimateCache.has(key)) { result[it.id] = estimateCache.get(key); return; }
+    try {
+      const r = await estimatePdf(it, target, settings);
+      estimateCache.set(key, r);
+      result[it.id] = r;
+    } catch (e) { result[it.id] = { bytes: 0, error: friendlyError(e) }; }
+  });
+  if (stale()) return { stale: true };
+
   if (imageJobs.length > sample.length) {
     // Proporção saída/entrada por (formato de origem, destino), com bytes por pixel de reserva.
     const ratios = {};
@@ -233,6 +253,67 @@ async function estimate(jobs, settings, key = 'default') {
   return result;
 }
 
+// ---------- PDF ----------
+
+function pdfKey(it, target, settings) {
+  const p = settings.pdf || {};
+  const s = settings.image;
+  const extra = it.category === 'pdf' && target !== 'pdf'
+    ? [pdf.dpiOf(p), p.pages, s.objective === 'lossless', Math.round(s.quality), s.resize, img.aiEffective(s)]
+    : [p.objective, Math.round(p.quality), p.maxRes];
+  return JSON.stringify(['pdf', it.path, it.size, it.category, target, ...extra]);
+}
+
+// Páginas desenhadas pra estimar PDF ▶ imagem: a 1ª, a do meio e a última.
+function samplePages(count) {
+  return count <= 1 ? [0] : [...new Set([0, Math.floor((count - 1) / 2), count - 1])];
+}
+const pageInfo = (raw) => ({ width: raw.raw.width, height: raw.raw.height, pages: 1, hasAlpha: false, vector: true });
+
+async function estimatePdf(it, target, settings) {
+  const p = settings.pdf || {};
+  if (it.category === 'pdf' && target === 'pdf') {
+    const r = await pdf.estimateCompress(it.path, p);
+    return { bytes: r.bytes, approx: r.approx, detail: r.kept ? { kept: true } : undefined };
+  }
+  if (it.category === 'pdf') {
+    const count = pdf.pagesWanted(it.info, p);
+    const idx = samplePages(count);
+    let sum = 0, dims = null;
+    for (const i of idx) {
+      const raw = await pdf.renderPage(it.path, i, pdf.dpiOf(p));
+      const info = pageInfo(raw);
+      if (!dims) dims = img.aiEffective(settings.image) ? { w: info.width, h: info.height } : img.resizedDims(info.width, info.height, settings.image.resize);
+      sum += (await img.encodeImage(it.path, 'pdf', info, target, settings.image, { raw })).length;
+    }
+    return { bytes: Math.round((sum / idx.length) * count), approx: count > idx.length, detail: { pages: count, w: dims.w, h: dims.h } };
+  }
+  // Imagem ▶ PDF: a foto como ela vai entrar na página, mais o "esqueleto" do PDF.
+  const src = await img.sourceOf(it.path, it.ext);
+  const bytes = await pdf.pageBytes(src, it.ext === 'svg' ? 300 : 0, p);
+  return { bytes: bytes + pdf.OVERHEAD.base, approx: true };
+}
+
+// PDF ▶ imagem: desenha cada página e grava. Uma página: o arquivo direto. Várias: pasta com o nome do PDF.
+async function pdfToImages(job, settings, signal, onProgress) {
+  const { it, target, out } = job;
+  const n = pdf.pagesWanted(it.info, settings.pdf || {});
+  const dpi = pdf.dpiOf(settings.pdf || {});
+  if (job.dir) { fs.mkdirSync(out); job.createdDir = true; inFlightDirs.add(out); }
+  const base = path.basename(it.path, path.extname(it.path));
+  const digits = Math.max(2, String(n).length);
+  job.pages = n;
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    if (signal.aborted) throw Object.assign(new Error('Cancelado'), { cancelled: true });
+    const raw = await pdf.renderPage(it.path, i, dpi, { signal });
+    const file = job.dir ? path.join(out, `${base} - página ${String(i + 1).padStart(digits, '0')}.${target}`) : out;
+    total += await img.convertImage(it.path, 'pdf', pageInfo(raw), target, settings.image, file, { raw });
+    onProgress((i + 1) / n);
+  }
+  return total;
+}
+
 // Lado a lado do arquivo final: ampliado pela IA, original (IA ligada mas não cresce) ou reduzido.
 function finalDims(it, s) {
   if (img.aiApplies(it.info, s)) return up.targetDims(it.info.width, it.info.height, s.upscaleSize);
@@ -250,6 +331,7 @@ function aiDetail(it, s) {
 function capabilities(category, target, ids, settings) {
   const list = (ids || []).map((id) => items.get(id)).filter(Boolean);
   const kind = av.outputKind(category, target);
+  if (kind === 'pdf') return pdf.capabilities(settings.pdf);
   if (kind === 'image') return img.capabilities(target, settings.image);
   return av.capabilities(category, target, list);
 }
@@ -268,6 +350,21 @@ function aiSuffix(it, settings, kind) {
   const box = Math.max(d.w, d.h) >= up.BOX_LONG * 0.98 || Math.min(d.w, d.h) >= up.BOX_SHORT * 0.98;
   return box ? ' (4K)' : ` (${Math.round(d.k * 10) / 10}x)`.replace('.', ',');
 }
+
+// Pasta nova pras páginas de um PDF: nunca entra numa pasta que já existe.
+function outputDirFor(it, dest, reserved) {
+  const dir = dest && dest.mode === 'folder' && dest.folder ? dest.folder : path.dirname(it.path);
+  const base = path.basename(it.path, path.extname(it.path));
+  let candidate = path.join(dir, base);
+  let n = 1;
+  const taken = (p) => fs.existsSync(p) || reserved.has(p.toLowerCase()) || reservedGlobal.has(p.toLowerCase());
+  while (taken(candidate)) candidate = path.join(dir, `${base} (${n++})`);
+  reserved.add(candidate.toLowerCase());
+  reservedGlobal.add(candidate.toLowerCase());
+  return candidate;
+}
+
+const byName = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 
 function outputPathFor(it, target, dest, reserved, suffix = '') {
   const dir = dest && dest.mode === 'folder' && dest.folder ? dest.folder : path.dirname(it.path);
@@ -290,17 +387,32 @@ async function convertAll(jobs, settings, dest, emit, key = 'default') {
   const started = Date.now();
   if (dest && dest.mode === 'folder' && dest.folder) fs.mkdirSync(dest.folder, { recursive: true });
 
-  
-  const prepared = jobs.map((j) => {
+  const listed = jobs.map((j) => {
     const it = items.get(j.id);
     if (!it || !it.ok) return null;
     const kind = av.outputKind(it.category, j.target);
-    const ai = (kind === 'image' && img.aiApplies(it.info, settings.image))
+    const ai = (kind === 'image' && it.category !== 'pdf' && img.aiApplies(it.info, settings.image))
       || (kind === 'video' && av.wantsUpscale(it, j.target, settings.video) && !!up.targetDimsVideo(it.info.video.width, it.info.video.height));
-    return { it, target: j.target, kind, ai, out: outputPathFor(it, j.target, dest, reserved, ai ? aiSuffix({ ...it, target: j.target }, settings, kind) : '') };
+    return { it, target: j.target, kind, ai };
   }).filter(Boolean);
 
-  const summary = { done: 0, failed: 0, cancelled: 0, inBytes: 0, outBytes: 0, folders: new Set() };
+  // "Juntar num PDF só": as imagens que vão pra PDF viram um arquivo, na ordem do nome (como o Explorer e o Finder mostram).
+  const pdfSettings = settings.pdf || {};
+  const toPdf = listed.filter((j) => j.kind === 'pdf' && j.it.category === 'image');
+  let merge = null;
+  if (pdfSettings.merge && toPdf.length > 1) {
+    const list = toPdf.slice().sort((a, b) => byName.compare(a.it.name, b.it.name));
+    merge = { list, out: outputPathFor(list[0].it, 'pdf', dest, reserved, ` (${list.length} páginas)`) };
+  }
+  const prepared = listed.filter((j) => !(merge && merge.list.includes(j))).map((j) => {
+    if (j.it.category === 'pdf' && j.target !== 'pdf' && pdf.pagesWanted(j.it.info, pdfSettings) > 1) {
+      return { ...j, dir: true, out: outputDirFor(j.it, dest, reserved) };
+    }
+    return { ...j, out: outputPathFor(j.it, j.target, dest, reserved, j.ai ? aiSuffix({ ...j.it, target: j.target }, settings, j.kind) : '') };
+  });
+
+  // files: arquivos gravados de verdade (PDF de 12 páginas = 12 imagens; 5 fotos juntas = 1 PDF).
+  const summary = { done: 0, failed: 0, cancelled: 0, files: 0, inBytes: 0, outBytes: 0, folders: new Set() };
 
   // Modo padrão com várias fotos: o motor de IA amplia todas num lote só; cada uma segue assim que fica pronta.
   const aiImages = prepared.filter((j) => j.ai && j.kind === 'image');
@@ -333,10 +445,19 @@ async function convertAll(jobs, settings, dest, emit, key = 'default') {
     const { it, target, kind, out } = job;
     if (controller.signal.aborted) { summary.cancelled++; emit({ id: it.id, status: 'cancelled' }); return; }
     emit({ id: it.id, status: job.aiReady ? 'queued' : 'running', progress: 0, outPath: out });
-    inFlight.add(out);
+    if (!job.dir) inFlight.add(out);
     let aiCleanup = null;
+    let outSize = null;
+    const progress = (p) => emit({ id: it.id, status: 'running', progress: p });
     try {
-      if (kind === 'image') {
+      if (it.category === 'pdf' && target === 'pdf') {
+        outSize = (await pdf.compress(it.path, pdfSettings, out, { signal: controller.signal, onProgress: progress })).bytes;
+      } else if (it.category === 'pdf') {
+        outSize = await pdfToImages(job, settings, controller.signal, progress);
+      } else if (kind === 'pdf') {
+        const src = await img.sourceOf(it.path, it.ext);
+        await pdf.build([{ src, density: it.ext === 'svg' ? 300 : 0 }], pdfSettings, out, { signal: controller.signal, onProgress: progress });
+      } else if (kind === 'image') {
         const ctx = {};
         if (job.ai) {
           const r = job.aiReady ? await job.aiReady.promise : await up.upscaleImage({
@@ -367,18 +488,61 @@ async function convertAll(jobs, settings, dest, emit, key = 'default') {
         } else await av.convert(avIt, target, settings, hw, out, { signal: controller.signal, onProgress });
       }
       if (aiCleanup) aiCleanup();
-      if (kind === 'image') decode.release(it.path, it.ext);
+      if (it.category === 'image') decode.release(it.path, it.ext);
       inFlight.delete(out);
-      const outSize = fs.statSync(out).size;
-      summary.done++; summary.inBytes += it.size; summary.outBytes += outSize; summary.folders.add(path.dirname(out));
+      inFlightDirs.delete(out);
+      if (outSize === null || !job.dir) outSize = fs.statSync(out).size;
+      summary.done++; summary.files += job.dir ? job.pages || 1 : 1;
+      summary.inBytes += it.size; summary.outBytes += outSize; summary.folders.add(path.dirname(out));
       emit({ id: it.id, status: 'done', progress: 1, outPath: out, outSize });
     } catch (e) {
       if (aiCleanup) aiCleanup();
-      if (kind === 'image') decode.release(it.path, it.ext);
+      if (it.category === 'image') decode.release(it.path, it.ext);
       inFlight.delete(out);
-      try { fs.unlinkSync(out); } catch {}
+      inFlightDirs.delete(out);
+      // Pasta de páginas: só apaga a que esta conversão criou (nunca uma que já existia).
+      if (job.dir) { if (job.createdDir) try { fs.rmSync(out, { recursive: true, force: true }); } catch {} }
+      else try { fs.unlinkSync(out); } catch {}
       if (e.cancelled || controller.signal.aborted) { summary.cancelled++; emit({ id: it.id, status: 'cancelled' }); }
       else { summary.failed++; emit({ id: it.id, status: 'error', error: friendlyError(e) }); }
+    }
+  };
+
+  // Várias imagens num PDF só: uma página por imagem, cada linha da lista acompanha a sua página.
+  const runMerge = async ({ list, out }) => {
+    const ids = list.map((j) => j.it.id);
+    if (controller.signal.aborted) { for (const id of ids) { summary.cancelled++; emit({ id, status: 'cancelled' }); } return; }
+    for (const id of ids) emit({ id, status: 'running', progress: 0, outPath: out });
+    inFlight.add(out);
+    try {
+      const pages = [];
+      for (const j of list) pages.push({ src: await img.sourceOf(j.it.path, j.it.ext), density: j.it.ext === 'svg' ? 300 : 0 });
+      const r = await pdf.build(pages, pdfSettings, out, {
+        signal: controller.signal,
+        onProgress: (_p, m) => { if (m && ids[m.page]) emit({ id: ids[m.page], status: 'running', progress: 0.96 }); },
+      });
+      for (const j of list) decode.release(j.it.path, j.it.ext);
+      inFlight.delete(out);
+      const size = fs.statSync(out).size;
+      const parts = r.perPage || [];
+      const sum = parts.reduce((a, b) => a + b, 0) || 1;
+      summary.outBytes += size;
+      summary.files++;
+      summary.folders.add(path.dirname(out));
+      list.forEach((j, i) => {
+        summary.done++; summary.inBytes += j.it.size;
+        // A lista mostra a parte de cada foto no PDF (somando, dá o tamanho do arquivo).
+        emit({ id: j.it.id, status: 'done', progress: 1, outPath: out, outSize: Math.round(size * ((parts[i] || 0) / sum)) });
+      });
+    } catch (e) {
+      for (const j of list) decode.release(j.it.path, j.it.ext);
+      inFlight.delete(out);
+      try { fs.unlinkSync(out); } catch {}
+      const stop = e.cancelled || controller.signal.aborted;
+      for (const id of ids) {
+        if (stop) { summary.cancelled++; emit({ id, status: 'cancelled' }); }
+        else { summary.failed++; emit({ id, status: 'error', error: friendlyError(e) }); }
+      }
     }
   };
 
@@ -392,13 +556,13 @@ async function convertAll(jobs, settings, dest, emit, key = 'default') {
     await pool(aiVideos, 1, runOne);
   })();
   try {
-    await Promise.all([pool(heavy, lane.video, runOne), pool(light, lane.light, runOne), aiLane, batchRun]);
+    await Promise.all([pool(heavy, lane.video, runOne), pool(light, lane.light, runOne), aiLane, batchRun, merge ? runMerge(merge) : null]);
   } finally {
     batches.delete(key);
     for (const p of reserved) reservedGlobal.delete(p);
   }
   return {
-    done: summary.done, failed: summary.failed, cancelled: summary.cancelled,
+    done: summary.done, failed: summary.failed, cancelled: summary.cancelled, files: summary.files,
     inBytes: summary.inBytes, outBytes: summary.outBytes, folders: [...summary.folders],
     seconds: (Date.now() - started) / 1000,
   };
@@ -423,6 +587,8 @@ function busyCount() { return batches.size; }
 function cleanupPartials() {
   for (const p of inFlight) { try { fs.unlinkSync(p); } catch {} }
   inFlight.clear();
+  for (const d of inFlightDirs) { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} }
+  inFlightDirs.clear();
 }
 
 module.exports = { setHardware, addPaths, remove, thumb, estimate, capabilities, convertAll, cancel, cancelAll, isBusy, busyCount, cleanupPartials, lanes, expandPaths, items };

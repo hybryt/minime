@@ -76,10 +76,20 @@ function inputFor(file, ext) {
   return decode.sourceFor(file, ext);
 }
 
+// Entrada em pixels crus (página de PDF desenhada pelo engine/pdf.js): { raw: {width, height, channels}, data, opaque }.
+const isRaw = (input) => !!(input && input.raw);
+function open(input, opts = {}) {
+  if (isRaw(input)) {
+    const img = sharp(input.data, { raw: input.raw, limitInputPixels: false });
+    return input.opaque ? img.removeAlpha() : img;
+  }
+  return sharp(input, { failOn: 'none', limitInputPixels: false, ...opts });
+}
+
 function baseImage(input, ext, info, target, s, { ai = false } = {}) {
-  const animated = !ai && (target === 'webp' || target === 'gif') && info.pages > 1;
-  let img = sharp(input, { animated, failOn: 'none', limitInputPixels: false, density: ext === 'svg' && !ai ? 192 : undefined });
-  img = typeof img.autoOrient === 'function' ? img.autoOrient() : img.rotate();
+  const animated = !ai && !isRaw(input) && (target === 'webp' || target === 'gif') && info.pages > 1;
+  let img = open(input, { animated, density: ext === 'svg' && !ai ? 192 : undefined });
+  if (!isRaw(input)) img = typeof img.autoOrient === 'function' ? img.autoOrient() : img.rotate();
   // Com a IA ligada a tela esconde o "Tamanho máximo": quem não cresce (já em 4K) sai no tamanho original.
   if (!ai && !aiEffective(s) && s.resize && s.resize !== 'original') {
     const k = percentOf(s.resize);
@@ -171,7 +181,7 @@ async function buildBmp(img) {
 // Converte e devolve o arquivo final em memória.
 // ctx.upscaled: PNG já ampliado pela IA. ctx.proxy: estimativa (amplia sem IA, só pra medir o tamanho).
 async function encodeImage(file, ext, info, target, s, ctx = {}) {
-  let input = await inputFor(file, ext);
+  let input = ctx.raw || await inputFor(file, ext);
   const ai = aiApplies(info, s);
   if (ai) {
     if (ctx.upscaled) input = ctx.upscaled;
@@ -179,7 +189,8 @@ async function encodeImage(file, ext, info, target, s, ctx = {}) {
   }
   // Porcentagem usa o tamanho real do que foi decodificado (HEIC girado, RAW em pé).
   let dimsInfo = info;
-  if (!ai && percentOf(s.resize)) {
+  if (!ai && percentOf(s.resize) && isRaw(input)) dimsInfo = { ...info, width: input.raw.width, height: input.raw.height };
+  else if (!ai && percentOf(s.resize)) {
     const m = await sharp(input, { failOn: 'none', limitInputPixels: false }).metadata();
     const w = m.width || info.width, h = (m.pageHeight && m.pages > 1 ? m.pageHeight : m.height) || info.height;
     dimsInfo = { ...info, ...(m.orientation >= 5 ? { width: h, height: w } : { width: w, height: h }) };
@@ -233,4 +244,4 @@ async function thumbnail(file, ext, size = 160) {
     .webp({ quality: 72, alphaQuality: 80 }).toBuffer();
 }
 
-module.exports = { probeImage, estimateImage, convertImage, thumbnail, capabilities, resizedDims, sourceOf, upscaleOn, aiApplies, aiCandidate, aiEffective };
+module.exports = { probeImage, estimateImage, convertImage, encodeImage, thumbnail, capabilities, resizedDims, percentOf, sourceOf, upscaleOn, aiApplies, aiCandidate, aiEffective };

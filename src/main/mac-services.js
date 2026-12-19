@@ -31,9 +31,10 @@ const FINDER = '/System/Library/CoreServices/Finder.app';
 
 // Vídeo é public.movie e não public.audiovisual-content: este é o pai de public.movie E de public.audio,
 // então os atalhos de vídeo apareceriam também em MP3 e WAV.
-const BASE_TYPES = { image: ['public.image'], video: ['public.movie'], audio: ['public.audio'] };
-BASE_TYPES.any = [...BASE_TYPES.image, ...BASE_TYPES.video, ...BASE_TYPES.audio];
-const CAT_LABEL = { image: 'imagem', video: 'vídeo', audio: 'áudio', any: 'todos' };
+// PDF tem um tipo só (com.adobe.pdf), que todo Mac conhece: não precisa da consulta de extensões.
+const BASE_TYPES = { image: ['public.image'], video: ['public.movie'], audio: ['public.audio'], pdf: ['com.adobe.pdf'] };
+BASE_TYPES.any = [...BASE_TYPES.image, ...BASE_TYPES.video, ...BASE_TYPES.audio, ...BASE_TYPES.pdf];
+const CAT_LABEL = { image: 'imagem', video: 'vídeo', audio: 'áudio', pdf: 'PDF', any: 'todos' };
 // Tipo amplo demais pra entrar sozinho na lista (faria o atalho aparecer em qualquer arquivo).
 const GENERIC = new Set(['public.item', 'public.data', 'public.content', 'public.composite-content',
   'public.audiovisual-content', 'public.text', 'public.plain-text', 'public.source-code', 'public.archive',
@@ -475,7 +476,7 @@ function refresh() {
 // ---------- API ----------
 
 // install({ appPath, items, servicesDir?, extensions?, iconPath?, executable?, bundleId?, enable?, system? })
-// items: [{ id, title, category: 'image'|'video'|'audio'|'any', args: [...], types?: [UTI...] }]
+// items: [{ id, title, category: 'image'|'video'|'audio'|'pdf'|'any', args: [...], types?: [UTI...] }]
 // extensions (opcional): { image: [...], video: [...], audio: [...] } pra cobrir extensão sem tipo no Mac.
 function install(opts = {}) {
   const appPath = checkAppPath(opts.appPath);

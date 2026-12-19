@@ -1,6 +1,6 @@
 # MINIME
 
-Converte, encolhe e **aumenta com IA** imagens, vídeos e áudios no **Windows** e no **Mac**. Arrasta, escolhe o formato, vê o tamanho final antes de converter.
+Converte, encolhe e **aumenta com IA** imagens, vídeos e áudios, e transforma **PDF em imagem e imagem em PDF**, no **Windows** e no **Mac**. Arrasta, escolhe o formato, vê o tamanho final antes de converter.
 
 Criado por [Alan Moreira](https://alanmore.com.br).
 
@@ -22,8 +22,22 @@ Criado por [Alan Moreira](https://alanmore.com.br).
 | 🟨 Imagem | JPG, PNG, HEIC (iPhone), RAW de câmera, WebP, AVIF, TIFF, GIF, PSD, JPEG XL, BMP, ICO, SVG | JPG, PNG, WebP, AVIF, TIFF, GIF, BMP, ICO (GIF animado também vira MP4) |
 | 🟥 Vídeo | MP4, MKV, MOV, AVI, WebM, WMV, FLV, MPG, TS, MTS, 3GP | MP4, MKV, MOV, AVI, WebM, GIF animado, e só o áudio em MP3, WAV ou M4A |
 | 🟦 Áudio | MP3, WAV, M4A, AAC, FLAC, OGG, Opus, WMA, AIFF | MP3, M4A, WAV, FLAC, OGG, Opus, e MP4 (vídeo com onda sonora ou capa) |
+| 🩵 PDF | PDF | PDF menor, e JPG, PNG, WebP, AVIF ou TIFF (uma imagem por página) |
 
-Escolher o mesmo formato da origem só comprime (ex.: JPG pesado vira JPG leve).
+Imagem também vira PDF: uma página por foto, ou todas juntas num PDF só.
+
+Escolher o mesmo formato da origem só comprime (ex.: JPG pesado vira JPG leve, PDF pesado vira PDF leve).
+
+```
+📄 PDF ──▶ PDF menor ......... recomprime as fotos de dentro; texto e desenho ficam intactos.
+                               Se não der pra encolher, sai uma cópia igual (nunca maior)
+📄 PDF ──▶ JPG, PNG... ....... cada página vira uma imagem. Várias páginas: pasta nova com o nome
+                               do PDF ("contrato - página 01.jpg", "contrato - página 02.jpg"...)
+🖼️ fotos ──▶ PDF ............. uma página por foto, ou "Juntar tudo num PDF só" (ordem do nome
+                               dos arquivos): sai "foto (5 páginas).pdf"
+```
+
+PDF com senha não abre: tire a senha num leitor de PDF e tente de novo. PDF protegido contra edição vira imagem, mas não comprime.
 
 RAW de câmera (Canon CR2/CR3/CRW, Nikon NEF, Sony ARW, Fujifilm RAF, Olympus ORF, Panasonic RW2, Pentax PEF, DNG, Sigma X3F e outros): o MINIME usa a foto JPEG que a câmera grava dentro do arquivo. Canon, Nikon e Pentax guardam em tamanho cheio; Sony, Panasonic e DNG de celular guardam uma versão menor (a Sony, 1616 × 1080), e a lista mostra "foto da câmera" ao lado do tamanho.
 
@@ -48,6 +62,17 @@ RAW de câmera (Canon CR2/CR3/CRW, Nikon NEF, Sony ARW, Fujifilm RAF, Olympus OR
 🟦 Áudio
 ├── Qualidade 0 a 100% ▶ vira kbps (nunca passa do bitrate do original)
 └── Áudio pra MP4: fundo com onda sonora, capa do álbum ou preto
+
+🩵 PDF (comprimir, ou fotos indo pra PDF)
+├── Objetivo: Sem perda │ Equilibrado │ Menor
+├── Qualidade das fotos 0 a 100%
+├── Resolução das fotos: Original, Alta (3508 px), Média (2339 px), Tela (1754 px), Leve (1170 px)
+├── Tamanho da página: Da foto │ A4 │ Carta (fotos indo pra PDF)
+└── Juntar tudo num PDF só (2 fotos ou mais)
+
+📄 PDF virando imagem (fica na aba Imagem, junto dos ajustes de imagem)
+├── Páginas do PDF: Todas │ Só a 1ª
+└── Nitidez da página: Tela (72 dpi), Padrão (150 dpi), Impressão (300 dpi)
 ```
 
 ### ✨ Aumentar com IA
@@ -75,8 +100,8 @@ Roda inteiro no computador, sem internet e sem conta. O arquivo ampliado ganha "
 ```
 Windows ─▶ botão direito no arquivo ▶ Converter com MINIME ▸
               JPG 80% · mesma resolução         ┐
-              JPG 80% · 75% da resolução        │ 5 atalhos do tipo do arquivo
-              JPG 80% · metade da resolução     │ (imagem, vídeo ou áudio):
+              JPG 80% · 75% da resolução        │ 5 ou 6 atalhos do tipo do arquivo
+              JPG 80% · metade da resolução     │ (imagem, vídeo, áudio ou PDF):
               WebP 80% · mesma resolução        │ convertem sozinhos, sem abrir o app
               Aumentar com IA · até 4K          ┘
               ──────────
@@ -261,6 +286,8 @@ src/
 │       ├── upscale.js   Aumentar com IA: Real-ESRGAN (ncnn) e UltraSharp V2 (ONNX Runtime)
 │       ├── upscale-worker.js  processo separado da qualidade máxima
 │       ├── upscale-video.js   vídeo até 4K: decodifica, amplia em lotes e recodifica
+│       ├── pdf.js       PDF: fila de pedidos, opções da tela, nomes de papel (A4, Carta...)
+│       ├── pdf-worker.js      processo separado do PDF: lê e desenha página (PDFium), comprime e monta (pdf-lib)
 │       ├── av.js        FFmpeg: argumentos, estimativa de tamanho, escolha CPU/GPU
 │       ├── ffmpeg.js    execução, progresso, ffprobe, miniaturas
 │       ├── hardware.js  sistema, núcleos, memória e teste real de encoder e decoder de GPU
@@ -299,6 +326,7 @@ Linguagem inspirada no Liquid Glass da Apple (macOS Tahoe e iOS 26), adaptada pr
 | Imagem | `#FF9500` | `#FF9F0A` |
 | Vídeo | `#FF2D55` | `#FF375F` |
 | Áudio | `#AF52DE` | `#BF5AF2` |
+| PDF | `#30B0C7` | `#40C8E0` |
 | Economia | `#34C759` | `#30D158` |
 
 - Aparência: **Sistema**, **Claro** ou **Escuro**, no ícone de ajustes da barra de cima. A troca tem transição suave e fica salva.
@@ -315,5 +343,7 @@ Linguagem inspirada no Liquid Glass da Apple (macOS Tahoe e iOS 26), adaptada pr
 - Geist: SIL Open Font License 1.1.
 - Electron: MIT.
 - ONNX Runtime: MIT.
+- [@hyzyla/pdfium](https://github.com/hyzyla/pdfium) (MIT), com o [PDFium](https://pdfium.googlesource.com/pdfium/) do Google compilado em WebAssembly (BSD-3-Clause e Apache 2.0; as bibliotecas que vão dentro estão em `THIRD_PARTY_NOTICES.md` do pacote).
+- [pdf-lib](https://github.com/Hopding/pdf-lib): MIT.
 - [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (modelos x4plus e realesr-general-x4v3), de Xintao Wang e equipe: BSD-3-Clause. Motor [realesrgan-ncnn-vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) (MIT) sobre o [ncnn](https://github.com/Tencent/ncnn) da Tencent (BSD-3-Clause).
 - [UltraSharp V2](https://huggingface.co/Kim2091/UltraSharpV2), de Kim2091: CC BY-NC-SA 4.0 (uso não comercial). O MINIME é gratuito e aberto; quem for usar o app pra fins comerciais deve ficar no modo padrão. A lista completa vai junto em `resources/upscale/models/LICENSES.txt`.

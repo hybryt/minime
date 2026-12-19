@@ -55,6 +55,7 @@
     moon: svg('<path d="M15.8 12.3A6.5 6.5 0 0 1 7.7 4.2a6.5 6.5 0 1 0 8.1 8.1z"/>'),
     spark: svg('<path d="M10 2.8l1.5 4.4 4.5 1.5-4.5 1.5L10 14.6l-1.5-4.4L4 8.7l4.5-1.5zM15.6 13.4l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z" fill="currentColor" stroke="none"/>'),
     bolt: svg('<path d="M11 2.8L5 11h4.4L8.8 17.2 15 8.9h-4.4z" fill="currentColor" stroke="none"/>'),
+    doc: svg('<path d="M5.5 3h6l3.5 3.5V16a1 1 0 0 1-1 1h-8.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11.5 3v3.5H15M7.5 10.5h5M7.5 13.5h3.5"/>'),
     list: svg('<path d="M7.5 6h9M7.5 10h9M7.5 14h9"/><circle cx="4" cy="6" r=".9" fill="currentColor" stroke="none"/><circle cx="4" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="4" cy="14" r=".9" fill="currentColor" stroke="none"/>'),
   };
   const appIcon = '<img class="appicon" src="assets/icon.png" alt="">';
@@ -63,18 +64,21 @@
   // ---------- Dados fixos ----------
 
   const AUDIO_T = new Set(['mp3', 'wav', 'm4a', 'flac', 'ogg', 'opus']);
-  const KIND = { image: 'Imagem', video: 'Vídeo', audio: 'Áudio' };
-  const CAT_PLURAL = { image: 'Imagens', video: 'Vídeos', audio: 'Áudios' };
+  const KIND = { image: 'Imagem', video: 'Vídeo', audio: 'Áudio', pdf: 'PDF' };
+  const CAT_PLURAL = { image: 'Imagens', video: 'Vídeos', audio: 'Áudios', pdf: 'PDFs' };
   const FORMAT_LIST = {
     image: 'JPG PNG HEIC RAW WebP AVIF TIFF GIF PSD JXL BMP ICO SVG',
     video: 'MP4 MKV MOV AVI WebM WMV FLV MPG 3GP',
     audio: 'MP3 WAV M4A AAC FLAC OGG Opus WMA AIFF',
+    pdf: 'PDF ⇄ JPG PNG WebP AVIF TIFF',
   };
 
   const DEFAULTS = {
     image: { objective: 'balanced', quality: 80, resize: 'original', stripMetadata: true, upscale: 'off', upscaleSize: '4k' },
     video: { objective: 'balanced', quality: 60, resolution: 'original', engine: 'auto', codec: 'h264', upscale: false },
     audio: { quality: 57, background: 'wave' },
+    // PDF: compressão e imagem ▸ PDF (objective, quality, maxRes, page, merge); PDF ▸ imagem (renderDpi, pages).
+    pdf: { objective: 'balanced', quality: 75, maxRes: 2339, page: 'fit', merge: false, renderDpi: 150, pages: 'all' },
   };
   // "Aumentar com IA": só duas escolhas, sem nome de modelo na tela.
   const AI_MODES = [['off', 'Desligado'], ['standard', 'Padrão'], ['max', 'Máxima']];
@@ -85,7 +89,7 @@
   };
   const AI_SIZE = [['4k', 'Até 4K'], ['2x', '2 vezes']];
   const KEEPABLE = ['jpg', 'png', 'webp', 'avif', 'tiff'];
-  const CAT_NAME = { image: 'imagem', video: 'vídeo', audio: 'áudio' };
+  const CAT_NAME = { image: 'imagem', video: 'vídeo', audio: 'áudio', pdf: 'PDF' };
 
   const OBJ = {
     image: [
@@ -98,6 +102,11 @@
       { v: 'balanced', label: 'Equilibrado', help: 'Imagem boa e tamanho razoável.', apply: (s) => ({ ...s, quality: 60 }) },
       { v: 'small', label: 'Menor', help: 'Pra WhatsApp e e-mail: até 1080p e bitrate baixo.', apply: (s) => ({ ...s, quality: 35, resolution: s.resolution === 'original' ? 1080 : s.resolution }) },
     ],
+    pdf: [
+      { v: 'lossless', label: 'Sem perda', help: 'Nenhuma foto perde qualidade. O arquivo encolhe só no que sobra.', apply: (s) => ({ ...s, quality: 100 }) },
+      { v: 'balanced', label: 'Equilibrado', help: 'Nítido na tela e na impressora de casa, arquivo bem menor.', apply: (s) => ({ ...s, quality: 75, maxRes: 2339 }) },
+      { v: 'small', label: 'Menor', help: 'Pra e-mail, WhatsApp e site de cadastro que limita o tamanho.', apply: (s) => ({ ...s, quality: 50, maxRes: 1754 }) },
+    ],
   };
   const CUSTOM_HELP = 'Ajuste manual: o tamanho final acompanha a régua de qualidade.';
 
@@ -106,6 +115,12 @@
   const ENGINE = [['auto', 'Automático', 'Usa a placa de vídeo quando ela der conta do formato.'], ['gpu', 'Placa de vídeo', 'Mais rápido.'], ['cpu', 'Processador', 'Mais lento, comprime um pouco melhor.']];
   const CODEC = [['h264', 'H.264'], ['h265', 'H.265']];
   const BG = [['wave', 'Onda'], ['cover', 'Capa'], ['black', 'Preto']];
+  // Resolução das fotos dentro do PDF (lado maior). Folha A4: 3508 px a 300 dpi, 2339 a 200, 1754 a 150, 1170 a 100.
+  const PDF_RES = [['original', 'Original', 'Não reduz nenhuma foto.'], [3508, 'Alta (impressão)', 'Até 3508 px, folha A4 a 300 dpi.'],
+    [2339, 'Média', 'Até 2339 px, folha A4 a 200 dpi.'], [1754, 'Tela', 'Até 1754 px, folha A4 a 150 dpi.'], [1170, 'Leve', 'Até 1170 px, folha A4 a 100 dpi.']];
+  const PDF_PAGE = [['fit', 'Da foto', 'A página tem o formato de cada foto. Documento digitalizado sai no tamanho real.'],
+    ['a4', 'A4', 'A foto cabe inteira na folha, centralizada.'], ['letter', 'Carta', 'Padrão americano. A foto cabe inteira, centralizada.']];
+  const PDF_DPI = [[72, 'Tela (72 dpi)', 'Leve, pra ver no celular.'], [150, 'Padrão (150 dpi)', 'Boa pra ler e mandar.'], [300, 'Impressão (300 dpi)', 'Pra imprimir ou dar zoom. Arquivos 4 vezes maiores.']];
   const THEMES = [['system', 'Sistema', I.system], ['light', 'Claro', I.sun], ['dark', 'Escuro', I.moon]];
 
   // ---------- Estado ----------
@@ -155,12 +170,15 @@
   const pendingItems = () => okItems().filter((i) => i.status !== 'done');
 
   function kindOf(it) {
+    if (it.target === 'pdf') return 'pdf';
+    if (it.category === 'pdf') return 'image'; // página vira foto: ajustes de imagem
     if (it.category === 'image' && it.target === 'mp4') return 'video';
     if (it.category === 'video' && AUDIO_T.has(it.target)) return 'audio';
     if (it.category === 'audio') return 'audio';
     return it.category;
   }
-  const order = (set) => ['image', 'video', 'audio'].filter((k) => set.has(k));
+  const CATS = ['image', 'video', 'audio', 'pdf'];
+  const order = (set) => CATS.filter((k) => set.has(k));
   const kindsPresent = () => order(new Set(okItems().map(kindOf)));
   const catsPresent = () => order(new Set(okItems().map((i) => i.category)));
   const targetLabel = (it, t = it.target) => (it.targets.find((x) => x.id === t) || { label: String(t).toUpperCase() }).label;
@@ -303,7 +321,7 @@
       it.est = null; it.status = null; it.progress = 0; it.thumb = undefined;
       state.items.push(it);
     }
-    if (!added.length && !state.preset) toast('Nenhum arquivo compatível. O MINIME lê imagens, vídeos e áudios.');
+    if (!added.length && !state.preset) toast('Nenhum arquivo compatível. O MINIME lê imagens, vídeos, áudios e PDFs.');
     else if (added.length && !fresh.length && !state.preset) toast('Esses arquivos já estão na lista.');
     else toastEl.hidden = true;
     if (!state.tab || !kindsPresent().includes(state.tab)) state.tab = kindsPresent()[0] || null;
@@ -335,7 +353,7 @@
         try { it.thumb = (await api.thumb(it.id)) || null; } catch { it.thumb = null; }
         if (!it.thumb) continue;
         for (const el of document.querySelectorAll(`.thumb[data-tid="${it.id}"]`)) {
-          el.classList.remove('audio-art', 'video-art');
+          el.classList.remove('audio-art', 'video-art', 'pdf-art');
           el.innerHTML = `<img src="${it.thumb}" alt="">`;
         }
       }
@@ -405,12 +423,15 @@
   }
 
   function totals() {
-    const t = { before: 0, after: 0, approx: false, byKind: { image: 0, video: 0, audio: 0 } };
+    const t = { before: 0, after: 0, approx: false, approxAv: true, byKind: { image: 0, video: 0, audio: 0, pdf: 0 } };
     for (const it of okItems()) {
       t.before += it.size;
       let b = null;
       if (it.status === 'done' && it.outSize) b = it.outSize;
-      else if (it.est && !it.est.error) { b = it.est.bytes; t.approx = t.approx || !!it.est.approx; }
+      else if (it.est && !it.est.error) {
+        b = it.est.bytes;
+        if (it.est.approx) { t.approx = true; if (!['video', 'audio'].includes(kindOf(it))) t.approxAv = false; }
+      }
       if (b !== null) { t.after += b; t.byKind[kindOf(it)] += b; }
     }
     return t;
@@ -492,12 +513,12 @@
   function emptyState() {
     return `<div class="empty-wrap"><section class="drop-card glass">
       <div class="fan" aria-hidden="true">
-        <span class="app-tile t-image">${I.photo}</span><span class="app-tile t-video">${I.film}</span><span class="app-tile t-audio">${I.wave}</span>
+        <span class="app-tile t-image">${I.photo}</span><span class="app-tile t-video">${I.film}</span><span class="app-tile t-audio">${I.wave}</span><span class="app-tile t-pdf">${I.doc}</span>
       </div>
-      <h1>Solte aqui suas imagens, vídeos e áudios</h1>
+      <h1>Solte aqui suas imagens, vídeos, áudios e PDFs</h1>
       <p class="sub">Um arquivo, vários ou uma pasta inteira. Você escolhe o formato de cada um e vê o tamanho final antes de converter.</p>
       <button class="btn primary" data-act="add">${I.plus}Escolher arquivos</button>
-      <div class="formats">${['image', 'video', 'audio'].map((k) => `<div><b><span class="dot ${k}"></span>${KIND[k]}</b><span>${FORMAT_LIST[k]}</span></div>`).join('')}</div>
+      <div class="formats">${CATS.map((k) => `<div><b><span class="dot ${k}"></span>${KIND[k]}</b><span>${FORMAT_LIST[k]}</span></div>`).join('')}</div>
       ${credit()}
     </section></div>`;
   }
@@ -516,8 +537,8 @@
   }
 
   function thumbHtml(it) {
-    const art = it.category === 'audio' ? 'audio-art' : it.category === 'video' ? 'video-art' : 'checker';
-    const icon = it.category === 'video' ? I.film : it.category === 'audio' ? I.wave : I.photo;
+    const art = it.category === 'audio' ? 'audio-art' : it.category === 'video' ? 'video-art' : it.category === 'pdf' ? 'pdf-art' : 'checker';
+    const icon = it.category === 'video' ? I.film : it.category === 'audio' ? I.wave : it.category === 'pdf' ? I.doc : I.photo;
     return `<div class="thumb ${it.thumb ? '' : art}" data-tid="${it.id}">${it.thumb ? `<img src="${it.thumb}" alt="">` : icon}</div>`;
   }
 
@@ -530,9 +551,14 @@
     return `faltam uns ${h} h${r ? ` ${r} min` : ''}`;
   }
   // "vira 3840 × 2160" quando o Aumentar com IA está ligado (dimensão sem ponto de milhar, como no resto do app).
+  // Várias fotos indo pra PDF com "Juntar tudo num PDF só" ligado.
+  const merging = () => !!state.settings.pdf.merge && pendingItems().filter((i) => kindOf(i) === 'pdf' && i.category === 'image').length > 1;
   function aiDims(it) {
+    if (it.status !== 'done' && kindOf(it) === 'pdf' && it.category === 'image' && merging()) return { text: 'entra no PDF único', on: false };
     const d = it.est && it.est.detail;
     if (!d) return null;
+    if (d.pages && d.w) return { text: `${plural(d.pages, 'imagem', 'imagens')} de ${d.w} × ${d.h}`, on: false };
+    if (d.kept) return { text: 'já está enxuto, sai igual', on: false };
     if (d.upscale && d.w) return { text: `vira ${d.w} × ${d.h}`, on: true };
     if (d.already || d.aiAlready) return { text: 'já está em 4K, sai sem aumentar', on: false };
     return null;
@@ -648,6 +674,7 @@
   function valueText(path) {
     const s = state.settings;
     if (path === 'image.quality') return `${s.image.quality}%`;
+    if (path === 'pdf.quality') return s.pdf.objective === 'lossless' ? 'sem perda' : `${s.pdf.quality}%`;
     if (path === 'video.quality') {
       const d = firstDetail('video');
       if (!d) return `${s.video.quality}%`;
@@ -715,6 +742,16 @@
     </div>`;
   }
 
+  // PDF ▸ imagem: quais páginas e com quanta nitidez cada página vira foto.
+  function pdfPagesGroup() {
+    const p = state.settings.pdf;
+    const dpi = PDF_DPI.find(([v]) => String(v) === String(p.renderDpi)) || PDF_DPI[1];
+    return `<div class="group rows">
+      <div class="g-row"><span class="lbl"><b>Páginas do PDF</b><small>${p.pages === 'first' ? 'Só a capa, num arquivo' : 'Várias páginas vão numa pasta nova'}</small></span>${seg('pdf.pages', [['all', 'Todas'], ['first', 'Só a 1ª']], p.pages)}</div>
+      <div class="g-row"><span class="lbl"><b>Nitidez da página</b><small>${esc(dpi[2])}</small></span>${popupBtn('pdf.renderDpi', dpi[1])}</div>
+    </div>`;
+  }
+
   function aiVideoGroup() {
     const s = state.settings.video;
     const av = state.ai;
@@ -738,18 +775,44 @@
     const caps = state.caps[kind] || { slider: true };
     if (kind === 'image') {
       const o = OBJ.image.find((x) => x.v === s.image.objective);
-      const ai = imgAiMode() !== 'off';
+      const imgs = okItems().filter((i) => kindOf(i) === 'image');
+      const fromPdf = imgs.some((i) => i.category === 'pdf');
+      const onlyPdf = fromPdf && imgs.every((i) => i.category === 'pdf');
+      // Página de PDF não passa pela IA nem tem dados de câmera: esses ajustes somem quando só tem PDF.
+      const ai = !onlyPdf && imgAiMode() !== 'off';
       return `
         <div class="group"><div class="g-title"><span>Objetivo</span></div>
           ${seg('image.objective', OBJ.image.map((x) => [x.v, x.label]), s.image.objective)}
           <p class="help" data-help="image">${esc(o ? o.help : CUSTOM_HELP)}</p></div>
         ${rangeGroup('image.quality', s.image.quality, !caps.slider, caps.note)}
-        ${aiImageGroup()}
+        ${fromPdf ? pdfPagesGroup() : ''}
+        ${onlyPdf ? '' : aiImageGroup()}
         <div class="group rows">
           ${ai ? '' : `<div class="g-row"><span class="lbl"><b>Tamanho máximo</b><small>Lado maior ou porcentagem</small></span>${popupBtn('image.resize', (RESIZE.find(([v]) => String(v) === String(s.image.resize)) || RESIZE[0])[1])}</div>`}
-          <label class="g-row"><span class="lbl"><b>Remover dados ocultos</b><small>EXIF, GPS e modelo da câmera</small></span>
-            <span class="switch"><input type="checkbox" data-check="image.stripMetadata" ${s.image.stripMetadata ? 'checked' : ''} aria-label="Remover dados ocultos"><i></i></span></label>
+          ${onlyPdf ? '' : `<label class="g-row"><span class="lbl"><b>Remover dados ocultos</b><small>EXIF, GPS e modelo da câmera</small></span>
+            <span class="switch"><input type="checkbox" data-check="image.stripMetadata" ${s.image.stripMetadata ? 'checked' : ''} aria-label="Remover dados ocultos"><i></i></span></label>`}
         </div>`;
+    }
+    if (kind === 'pdf') {
+      const p = s.pdf;
+      const o = OBJ.pdf.find((x) => x.v === p.objective);
+      // Fotos indo pra PDF (as que ainda não foram convertidas): só elas usam tamanho de página e "juntar".
+      const fromImages = pendingItems().filter((i) => kindOf(i) === 'pdf' && i.category === 'image');
+      const lossless = p.objective === 'lossless';
+      const res = PDF_RES.find(([v]) => String(v) === String(p.maxRes)) || PDF_RES[0];
+      const page = PDF_PAGE.find(([v]) => v === p.page) || PDF_PAGE[0];
+      const rows = [
+        lossless ? '' : `<div class="g-row"><span class="lbl"><b>Resolução das fotos</b><small>${esc(res[2])}</small></span>${popupBtn('pdf.maxRes', res[1])}</div>`,
+        fromImages.length ? `<div class="g-row"><span class="lbl"><b>Tamanho da página</b><small>${esc(page[0] === 'fit' ? 'Formato de cada foto' : 'Foto inteira, centralizada')}</small></span>${popupBtn('pdf.page', page[1])}</div>` : '',
+        fromImages.length > 1 ? `<label class="g-row"><span class="lbl"><b>Juntar tudo num PDF só</b><small>Uma página por imagem, na ordem do nome dos arquivos</small></span>
+          <span class="switch"><input type="checkbox" data-check="pdf.merge" ${p.merge ? 'checked' : ''} aria-label="Juntar tudo num PDF só"><i></i></span></label>` : '',
+      ].filter(Boolean);
+      return `
+        <div class="group"><div class="g-title"><span>Objetivo</span></div>
+          ${seg('pdf.objective', OBJ.pdf.map((x) => [x.v, x.label]), p.objective)}
+          <p class="help" data-help="pdf">${esc(o ? o.help : CUSTOM_HELP)}</p></div>
+        ${rangeGroup('pdf.quality', p.quality, !caps.slider, caps.note)}
+        ${rows.length ? `<div class="group rows">${rows.join('')}</div>` : ''}`;
     }
     if (kind === 'video') {
       const o = OBJ.video.find((x) => x.v === s.video.objective);
@@ -817,14 +880,14 @@
       el.dataset.ready = '1';
       el.innerHTML = `
         <div class="m-top"><b class="big num" data-m="after">–</b><span class="of num" data-m="of"></span><span class="pill" data-m="pill"></span></div>
-        <div class="storage" role="img" data-m="bar"><i class="s-image" data-m="image"></i><i class="s-video" data-m="video"></i><i class="s-audio" data-m="audio"></i></div>
+        <div class="storage" role="img" data-m="bar"><i class="s-image" data-m="image"></i><i class="s-video" data-m="video"></i><i class="s-audio" data-m="audio"></i><i class="s-pdf" data-m="pdf"></i></div>
         <div class="legend" data-m="legend"></div>
         <div class="caption" data-m="caption"></div>`;
     }
     const q = (k) => el.querySelector(`[data-m="${k}"]`);
     el.classList.toggle('calculating', state.estimating && !isDone);
     const max = Math.max(t.before, t.after, 1);
-    for (const k of ['image', 'video', 'audio']) q(k).style.flexBasis = `${(t.byKind[k] / max) * 100}%`;
+    for (const k of CATS) q(k).style.flexBasis = `${(t.byKind[k] / max) * 100}%`;
     const d = delta(t.before, t.after);
     const pill = q('pill');
     pill.className = `pill ${d && t.after ? d.cls : ''}`;
@@ -832,14 +895,14 @@
     pill.hidden = !(d && t.after);
     q('of').textContent = `de ${fmtBytes(t.before)}`;
     const saved = t.before - t.after;
-    const legend = ['image', 'video', 'audio'].filter((k) => t.byKind[k] > 0)
+    const legend = CATS.filter((k) => t.byKind[k] > 0)
       .map((k) => `<span><i class="dot ${k}"></i>${CAT_PLURAL[k]} <b class="num">${fmtBytes(t.byKind[k])}</b></span>`);
     if (t.after && saved > 0) legend.push(`<span><i class="dot saved"></i>${isDone ? 'Economizado' : 'Economia'} <b class="num">${fmtBytes(saved)}</b></span>`);
     q('legend').innerHTML = legend.join('');
     q('bar').setAttribute('aria-label', `Tamanho final ${fmtBytes(t.after)} de ${fmtBytes(t.before)}`);
     q('caption').textContent = isDone ? 'Tamanho real dos arquivos convertidos.'
       : !t.after ? 'Calculando o tamanho final…'
-        : t.approx ? 'Estimativa pelo bitrate escolhido. O tamanho exato sai na conversão.'
+        : t.approx ? (t.approxAv ? 'Estimativa pelo bitrate escolhido. O tamanho exato sai na conversão.' : 'Estimativa com as opções atuais. O tamanho exato sai na conversão.')
           : 'Tamanho exato, calculado agora com as opções atuais.';
     tween(q('after'), t.after, t.approx && !isDone);
   }
@@ -976,7 +1039,7 @@
         body = `<div class="q-done">
           <span class="done-badge ${s.done ? '' : 'err'}">${s.done ? I.check : I.bang}</span>
           <b>${s.done ? 'Pronto.' : 'Não deu certo.'}</b>
-          ${s.done ? `<p class="num">${fmtBytes(s.inBytes)} viraram ${fmtBytes(s.outBytes)}${d ? ` (${d.text})` : ''}. ${plural(s.done, 'arquivo salvo', 'arquivos salvos')}.</p>` : ''}
+          ${s.done ? `<p class="num">${fmtBytes(s.inBytes)} viraram ${fmtBytes(s.outBytes)}${d ? ` (${d.text})` : ''}. ${plural(s.files ?? s.done, 'arquivo salvo', 'arquivos salvos')}.</p>` : ''}
           ${failed.map((i) => `<p class="err">${esc(i.name)}: ${esc(i.convError)}</p>`).join('')}
         </div>${skippedLine()}`;
         foot = `<div class="actions"><button class="btn" data-act="open-out">${I.folder}Mostrar na pasta</button><button class="btn primary" data-act="close">Fechar</button></div>`;
@@ -1067,6 +1130,9 @@
     }
     if (kind === 'quick') return { options: quickTargetOptions(), current: state.quickTarget, pick: (v) => { state.quickTarget = v; setTarget(okItems(), v); } };
     if (kind === 'image.resize') return { options: RESIZE.map(([v, l]) => ({ v, label: l })), current: s.image.resize, pick: (v) => setSetting('image', { resize: v === 'original' ? 'original' : Number(v) }) };
+    if (kind === 'pdf.maxRes') return { options: PDF_RES.map(([v, l, hint]) => ({ v, label: l, hint })), current: s.pdf.maxRes, pick: (v) => setSetting('pdf', { maxRes: v === 'original' ? 'original' : Number(v) }) };
+    if (kind === 'pdf.page') return { options: PDF_PAGE.map(([v, l, hint]) => ({ v, label: l, hint })), current: s.pdf.page, pick: (v) => setSetting('pdf', { page: v }) };
+    if (kind === 'pdf.renderDpi') return { options: PDF_DPI.map(([v, l, hint]) => ({ v, label: l, hint })), current: s.pdf.renderDpi, pick: (v) => setSetting('pdf', { renderDpi: Number(v) }) };
     if (kind === 'video.resolution') return { options: RESOLUTION.map(([v, l]) => ({ v, label: l, hint: v === 'original' ? 'Mantém a resolução do arquivo.' : '' })), current: s.video.resolution, pick: (v) => setSetting('video', { resolution: v === 'original' ? 'original' : Number(v) }) };
     if (kind === 'video.engine') {
       const hw = state.hw;
@@ -1158,7 +1224,7 @@
       : !av.standard ? esc(av.gpuError || 'O motor de IA não está disponível neste computador.')
         : `Padrão e vídeo na placa de vídeo${gpu ? ` (${esc(gpu)})` : ''}. Qualidade máxima: ${av.max ? 'pronta.' : esc(av.maxWhy || 'indisponível neste computador.')} Tudo roda aqui, nada vai pra internet.`;
     return `<div class="prefs">
-      <div class="p-head"><img class="appicon" src="assets/icon.png" alt=""><div><b>MINIME</b><small>Versão ${esc(state.version)}. Converte, encolhe e aumenta com IA imagens, vídeos e áudios.</small></div></div>
+      <div class="p-head"><img class="appicon" src="assets/icon.png" alt=""><div><b>MINIME</b><small>Versão ${esc(state.version)}. Converte e encolhe imagens, vídeos, áudios e PDFs. Aumenta fotos e vídeos com IA.</small></div></div>
       <div class="sect">Aparência</div>
       ${seg('theme', THEMES.map(([v, l, icon]) => [v, l, false, '', icon]), state.theme)}
       <div class="sect">Atualização e inicialização</div>
@@ -1213,7 +1279,7 @@
     if (!el) { el = document.createElement('div'); el.id = 'presets-sheet'; el.className = 'welcome-backdrop'; document.body.appendChild(el); }
     const max = presetsData.max;
     const where = IS_MAC ? 'em Ações Rápidas, no Finder' : 'em "Converter com MINIME", no Explorer';
-    const cols = ['image', 'video', 'audio'].map((c) => {
+    const cols = CATS.map((c) => {
       const chosen = presetsDraft[c];
       const rows = presetsData.list.filter((p) => p.cat === c).map((p) => {
         const on = chosen.includes(p.id);
@@ -1353,7 +1419,9 @@
     if (ev.outPath) it.outPath = ev.outPath;
     if (ev.outSize !== undefined) it.outSize = ev.outSize;
     if (ev.error) it.convError = ev.error;
-    updateRow(it);
+    // O fim da conversão pode chegar antes do último aviso de "pronto": aí a linha é redesenhada inteira.
+    const row = state.phase === 'done' && MODE === 'main' && document.querySelector(`.row[data-id="${it.id}"]`);
+    if (row) { row.replaceWith(htmlEl(rowHtml(it))); renderMeter(); } else updateRow(it);
     updateOverall();
   });
 
@@ -1497,9 +1565,9 @@
         if (wasLossless) refreshCaps();
       }
     }
-    if (kind === 'image') { const lbl = document.querySelector('[data-value="image.quality"]'); if (lbl) lbl.textContent = `${v}%`; }
+    if (kind === 'image' || kind === 'pdf') { const lbl = document.querySelector(`[data-value="${kind}.quality"]`); if (lbl) lbl.textContent = `${v}%`; }
     saveSettings();
-    scheduleEstimate(kind === 'image' ? 200 : 90);
+    scheduleEstimate(kind === 'pdf' ? 300 : kind === 'image' ? 200 : 90);
   });
 
   document.addEventListener('change', async (e) => {
@@ -1536,6 +1604,7 @@
     }
     state.settings[kind][key] = c.checked;
     saveSettings();
+    if (kind === 'pdf') renderSettings();
     scheduleEstimate(0);
   });
 
@@ -1613,7 +1682,7 @@
       state.preset = l.preset;
       state.quickTarget = l.preset.target;
       state.settings = mergeSettings(null);
-      for (const k of ['image', 'video', 'audio']) if (l.preset[k]) Object.assign(state.settings[k], l.preset[k]);
+      for (const k of CATS) if (l.preset[k]) Object.assign(state.settings[k], l.preset[k]);
     }
     if (l.files && l.files.length) await addPaths(l.files);
     else render();

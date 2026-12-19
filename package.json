@@ -30,8 +30,10 @@
     "test:ai": "node scripts/test-ai.mjs"
   },
   "dependencies": {
+    "@hyzyla/pdfium": "3.0.1",
     "electron-updater": "6.8.11",
     "onnxruntime-node": "1.31.1",
+    "pdf-lib": "1.17.1",
     "sharp": "0.35.5"
   },
   "devDependencies": {
@@ -53,7 +55,10 @@
       "package.json",
       "!**/node_modules/onnxruntime-node/bin/napi-v*/linux/**",
       "!**/node_modules/onnxruntime-node/script/**",
-      "!**/node_modules/onnxruntime-node/lib/**"
+      "!**/node_modules/onnxruntime-node/lib/**",
+      "!**/node_modules/pdf-lib/{es,dist,src,ts3.4}/**",
+      "!**/node_modules/pdf-lib/cjs/**/*.{d.ts,map}",
+      "!**/node_modules/@hyzyla/pdfium/dist/{index.esm*,pdfium.wasm.base64*,*.d.ts,*.d.cts,vendor/**,worker/**}"
     ],
     "extraResources": [
       {
@@ -217,6 +222,14 @@
             "aiff"
           ],
           "name": "Áudio",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": [
+            "pdf"
+          ],
+          "name": "PDF",
           "role": "Viewer",
           "rank": "Alternate"
         }

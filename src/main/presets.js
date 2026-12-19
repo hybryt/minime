@@ -17,6 +17,8 @@ const PRESETS = [
   { id: 'img-same', cat: 'image', label: 'Comprimir · mesmo formato', target: 'same', image: { objective: 'balanced', quality: 80, resize: 'original' } },
   { id: 'img-up', cat: 'image', label: 'Aumentar com IA · até 4K', target: 'keep', image: { objective: 'custom', quality: 92, resize: 'original', upscale: 'standard', upscaleSize: '4k' } },
   { id: 'img-up-max', cat: 'image', label: 'Aumentar com IA · qualidade máxima', target: 'keep', image: { objective: 'custom', quality: 92, resize: 'original', upscale: 'max', upscaleSize: '4k' } },
+  { id: 'img-pdf', cat: 'image', label: 'PDF · uma página por imagem', target: 'pdf', pdf: { objective: 'balanced', quality: 75, maxRes: 2339, page: 'fit', merge: false } },
+  { id: 'img-pdf-merge', cat: 'image', label: 'Juntar num PDF só', target: 'pdf', pdf: { objective: 'balanced', quality: 75, maxRes: 2339, page: 'fit', merge: true } },
   // Vídeo
   { id: 'vid-mp4', cat: 'video', label: 'MP4 · mesma resolução', target: 'mp4', video: { objective: 'balanced', quality: 60, resolution: 'original', codec: 'h264' } },
   { id: 'vid-mp4-1080', cat: 'video', label: 'MP4 · até 1080p', target: 'mp4', video: { objective: 'balanced', quality: 60, resolution: 1080, codec: 'h264' } },
@@ -35,16 +37,24 @@ const PRESETS = [
   { id: 'aud-wav', cat: 'audio', label: 'WAV sem perda', target: 'wav', audio: { quality: 57 } },
   { id: 'aud-flac', cat: 'audio', label: 'FLAC sem perda', target: 'flac', audio: { quality: 57 } },
   { id: 'aud-opus', cat: 'audio', label: 'Opus · 96 kbps (voz e podcast)', target: 'opus', audio: { quality: 57 } },
+  // PDF
+  { id: 'pdf-small', cat: 'pdf', label: 'Comprimir PDF', target: 'pdf', pdf: { objective: 'balanced', quality: 75, maxRes: 2339 } },
+  { id: 'pdf-small-max', cat: 'pdf', label: 'Comprimir PDF · o menor possível', target: 'pdf', pdf: { objective: 'small', quality: 50, maxRes: 1754 } },
+  { id: 'pdf-jpg', cat: 'pdf', label: 'JPG · cada página', target: 'jpg', image: { objective: 'balanced', quality: 85, resize: 'original' }, pdf: { renderDpi: 150, pages: 'all' } },
+  { id: 'pdf-jpg-hd', cat: 'pdf', label: 'JPG · cada página em alta (300 dpi)', target: 'jpg', image: { objective: 'balanced', quality: 85, resize: 'original' }, pdf: { renderDpi: 300, pages: 'all' } },
+  { id: 'pdf-png', cat: 'pdf', label: 'PNG · cada página', target: 'png', image: { objective: 'lossless', quality: 100, resize: 'original' }, pdf: { renderDpi: 150, pages: 'all' } },
+  { id: 'pdf-jpg-first', cat: 'pdf', label: 'JPG · só a 1ª página (capa)', target: 'jpg', image: { objective: 'balanced', quality: 85, resize: 'original' }, pdf: { renderDpi: 150, pages: 'first' } },
 ];
 
 const BY_ID = new Map(PRESETS.map((p) => [p.id, p]));
-const CATS = ['image', 'video', 'audio'];
+const CATS = ['image', 'video', 'audio', 'pdf'];
 const MAX_PER_CAT = 6;
 
 const DEFAULT_MENU = {
-  image: ['img-jpg', 'img-jpg-75', 'img-jpg-50', 'img-webp', 'img-up'],
+  image: ['img-jpg', 'img-jpg-75', 'img-jpg-50', 'img-webp', 'img-up', 'img-pdf-merge'],
   video: ['vid-mp4', 'vid-mp4-1080', 'vid-mp4-720', 'vid-mp3', 'vid-up'],
   audio: ['aud-mp3-192', 'aud-mp3-128', 'aud-m4a', 'aud-wav', 'aud-flac'],
+  pdf: ['pdf-small', 'pdf-jpg', 'pdf-png', 'pdf-jpg-first'],
 };
 
 function get(id) { return BY_ID.get(String(id || '')) || null; }

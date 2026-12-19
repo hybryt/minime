@@ -17,6 +17,9 @@ const REMUX = {
 const TEXT_SUBS = new Set(['subrip', 'ass', 'ssa', 'mov_text', 'webvtt', 'text']);
 
 function outputKind(category, target) {
+  // PDF: imagem que vira PDF e PDF comprimido usam os ajustes de PDF; PDF que vira imagem usa os de imagem.
+  if (target === 'pdf') return 'pdf';
+  if (category === 'pdf') return 'image';
   if (category === 'image' && target === 'mp4') return 'video';
   if (category === 'video' && AUDIO_TARGETS.has(target)) return 'audio';
   if (category === 'audio') return 'audio';

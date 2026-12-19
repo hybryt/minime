@@ -539,6 +539,12 @@
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.aiff\shell\MINIME" "Icon" "$INSTDIR\MINIME.exe,0"
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.aiff\shell\MINIME" "ExtendedSubCommandsKey" "MINIME.Menu.Audio"
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.aiff\shell\MINIME" "MultiSelectModel" "Player"
+    ; .pdf
+    DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\MINIME"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\MINIME" "MUIVerb" "Converter com MINIME"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\MINIME" "Icon" "$INSTDIR\MINIME.exe,0"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\MINIME" "ExtendedSubCommandsKey" "MINIME.Menu.Pdf"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\MINIME" "MultiSelectModel" "Player"
     ; árvore MINIME.Menu.Image
     DeleteRegKey HKCU "Software\Classes\MINIME.Menu.Image"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\a01_img-jpg" "MUIVerb" "JPG 80% · mesma resolução"
@@ -556,6 +562,9 @@
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\a05_img-up" "MUIVerb" "Aumentar com IA · até 4K"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\a05_img-up" "MultiSelectModel" "Player"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\a05_img-up\command" "" '"$INSTDIR\MINIME.exe" --preset img-up "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\a06_img-pdf-merge" "MUIVerb" "Juntar num PDF só"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\a06_img-pdf-merge" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\a06_img-pdf-merge\command" "" '"$INSTDIR\MINIME.exe" --preset img-pdf-merge "%1"'
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more" "MUIVerb" "Mais formatos"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more" "MultiSelectModel" "Player"
     WriteRegDWORD HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more" "CommandFlags" 32
@@ -587,6 +596,9 @@
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more\shell\b09_ico" "MUIVerb" "ICO (ícone)"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more\shell\b09_ico" "MultiSelectModel" "Player"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more\shell\b09_ico\command" "" '"$INSTDIR\MINIME.exe" --quick ico "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more\shell\b10_pdf" "MUIVerb" "PDF"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more\shell\b10_pdf" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\y90_more\shell\b10_pdf\command" "" '"$INSTDIR\MINIME.exe" --quick pdf "%1"'
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\z99_open" "MUIVerb" "Abrir no MINIME…"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\z99_open" "MultiSelectModel" "Player"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Image\shell\z99_open\command" "" '"$INSTDIR\MINIME.exe" --open "%1"'
@@ -607,6 +619,9 @@
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\a05_img-up" "MUIVerb" "Aumentar com IA · até 4K"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\a05_img-up" "MultiSelectModel" "Player"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\a05_img-up\command" "" '"$INSTDIR\MINIME.exe" --preset img-up "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\a06_img-pdf-merge" "MUIVerb" "Juntar num PDF só"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\a06_img-pdf-merge" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\a06_img-pdf-merge\command" "" '"$INSTDIR\MINIME.exe" --preset img-pdf-merge "%1"'
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more" "MUIVerb" "Mais formatos"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more" "MultiSelectModel" "Player"
     WriteRegDWORD HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more" "CommandFlags" 32
@@ -638,9 +653,12 @@
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b09_ico" "MUIVerb" "ICO (ícone)"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b09_ico" "MultiSelectModel" "Player"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b09_ico\command" "" '"$INSTDIR\MINIME.exe" --quick ico "%1"'
-    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b10_mp4" "MUIVerb" "MP4 (vídeo)"
-    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b10_mp4" "MultiSelectModel" "Player"
-    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b10_mp4\command" "" '"$INSTDIR\MINIME.exe" --quick mp4 "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b10_pdf" "MUIVerb" "PDF"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b10_pdf" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b10_pdf\command" "" '"$INSTDIR\MINIME.exe" --quick pdf "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b11_mp4" "MUIVerb" "MP4 (vídeo)"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b11_mp4" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\y90_more\shell\b11_mp4\command" "" '"$INSTDIR\MINIME.exe" --quick mp4 "%1"'
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\z99_open" "MUIVerb" "Abrir no MINIME…"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\z99_open" "MultiSelectModel" "Player"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.ImageGif\shell\z99_open\command" "" '"$INSTDIR\MINIME.exe" --open "%1"'
@@ -746,6 +764,45 @@
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Audio\shell\z99_open" "MUIVerb" "Abrir no MINIME…"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Audio\shell\z99_open" "MultiSelectModel" "Player"
     WriteRegStr HKCU "Software\Classes\MINIME.Menu.Audio\shell\z99_open\command" "" '"$INSTDIR\MINIME.exe" --open "%1"'
+    ; árvore MINIME.Menu.Pdf
+    DeleteRegKey HKCU "Software\Classes\MINIME.Menu.Pdf"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a01_pdf-small" "MUIVerb" "Comprimir PDF"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a01_pdf-small" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a01_pdf-small\command" "" '"$INSTDIR\MINIME.exe" --preset pdf-small "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a02_pdf-jpg" "MUIVerb" "JPG · cada página"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a02_pdf-jpg" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a02_pdf-jpg\command" "" '"$INSTDIR\MINIME.exe" --preset pdf-jpg "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a03_pdf-png" "MUIVerb" "PNG · cada página"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a03_pdf-png" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a03_pdf-png\command" "" '"$INSTDIR\MINIME.exe" --preset pdf-png "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a04_pdf-jpg-first" "MUIVerb" "JPG · só a 1ª página (capa)"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a04_pdf-jpg-first" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\a04_pdf-jpg-first\command" "" '"$INSTDIR\MINIME.exe" --preset pdf-jpg-first "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more" "MUIVerb" "Mais formatos"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more" "MultiSelectModel" "Player"
+    WriteRegDWORD HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more" "CommandFlags" 32
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more" "SubCommands" ""
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b01_pdf" "MUIVerb" "Comprimir PDF"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b01_pdf" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b01_pdf\command" "" '"$INSTDIR\MINIME.exe" --quick pdf "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b02_jpg" "MUIVerb" "JPG (cada página)"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b02_jpg" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b02_jpg\command" "" '"$INSTDIR\MINIME.exe" --quick jpg "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b03_png" "MUIVerb" "PNG (cada página)"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b03_png" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b03_png\command" "" '"$INSTDIR\MINIME.exe" --quick png "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b04_webp" "MUIVerb" "WebP (cada página)"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b04_webp" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b04_webp\command" "" '"$INSTDIR\MINIME.exe" --quick webp "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b05_avif" "MUIVerb" "AVIF (cada página)"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b05_avif" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b05_avif\command" "" '"$INSTDIR\MINIME.exe" --quick avif "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b06_tiff" "MUIVerb" "TIFF (cada página)"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b06_tiff" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\y90_more\shell\b06_tiff\command" "" '"$INSTDIR\MINIME.exe" --quick tiff "%1"'
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\z99_open" "MUIVerb" "Abrir no MINIME…"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\z99_open" "MultiSelectModel" "Player"
+    WriteRegStr HKCU "Software\Classes\MINIME.Menu.Pdf\shell\z99_open\command" "" '"$INSTDIR\MINIME.exe" --open "%1"'
   ${EndIf}
   ; Preferências: só grava quando a tela apareceu (atualização silenciosa mantém o que o usuário escolheu)
   ${If} $MinimePrefsShown == "1"
@@ -824,10 +881,12 @@
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.wma\shell\MINIME"
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.aif\shell\MINIME"
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.aiff\shell\MINIME"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\MINIME"
   DeleteRegKey HKCU "Software\Classes\MINIME.Menu.Image"
   DeleteRegKey HKCU "Software\Classes\MINIME.Menu.ImageGif"
   DeleteRegKey HKCU "Software\Classes\MINIME.Menu.Video"
   DeleteRegKey HKCU "Software\Classes\MINIME.Menu.Audio"
+  DeleteRegKey HKCU "Software\Classes\MINIME.Menu.Pdf"
   ; Desinstalação de verdade (não a troca de versão): remove início automático e preferências
   ${IfNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "MINIME"

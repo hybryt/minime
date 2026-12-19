@@ -2,7 +2,7 @@
 // Menu do botão direito do Windows: "Converter com MINIME ▸" com os atalhos de 1 clique do tipo do arquivo,
 // "Mais formatos ▸" (abre a janela rápida com o formato escolhido) e "Abrir no MINIME…".
 // Cada extensão aponta (ExtendedSubCommandsKey) pra uma árvore por tipo em HKCU\Software\Classes\MINIME.Menu.*,
-// então trocar os atalhos nas Preferências reescreve só as 4 árvores.
+// então trocar os atalhos nas Preferências reescreve só as 5 árvores.
 // A mesma especificação gera o script do instalador (scripts/gen-nsis.mjs).
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
@@ -18,15 +18,17 @@ const MENU_LABEL = 'Converter com MINIME';
 
 // "Mais formatos": todos os destinos de cada tipo, na janela rápida (dá pra ajustar antes de converter).
 const MORE = {
-  image: [['same', 'Comprimir (mesmo formato)'], ['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP'], ['avif', 'AVIF'], ['tiff', 'TIFF'], ['gif', 'GIF'], ['bmp', 'BMP'], ['ico', 'ICO (ícone)']],
+  image: [['same', 'Comprimir (mesmo formato)'], ['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP'], ['avif', 'AVIF'], ['tiff', 'TIFF'], ['gif', 'GIF'], ['bmp', 'BMP'], ['ico', 'ICO (ícone)'], ['pdf', 'PDF']],
   video: [['same', 'Comprimir (mesmo formato)'], ['mp4', 'MP4'], ['mkv', 'MKV'], ['mov', 'MOV'], ['avi', 'AVI'], ['webm', 'WebM'], ['gif', 'GIF animado'], ['mp3', 'MP3 (só o áudio)'], ['m4a', 'M4A (só o áudio)'], ['wav', 'WAV (só o áudio)']],
   audio: [['same', 'Comprimir (mesmo formato)'], ['mp3', 'MP3'], ['m4a', 'M4A'], ['wav', 'WAV'], ['flac', 'FLAC'], ['ogg', 'OGG'], ['opus', 'Opus'], ['mp4', 'MP4 (vídeo com onda sonora)']],
+  pdf: [['pdf', 'Comprimir PDF'], ['jpg', 'JPG (cada página)'], ['png', 'PNG (cada página)'], ['webp', 'WebP (cada página)'], ['avif', 'AVIF (cada página)'], ['tiff', 'TIFF (cada página)']],
 };
 const TREES = [
   { id: 'Image', cat: 'image' },
   { id: 'ImageGif', cat: 'image', gif: true },
   { id: 'Video', cat: 'video' },
   { id: 'Audio', cat: 'audio' },
+  { id: 'Pdf', cat: 'pdf' },
 ];
 // ECF_SEPARATORBEFORE = 0x20
 const SEP_BEFORE = 0x20;
@@ -39,6 +41,7 @@ const treeName = (t) => `MINIME.Menu.${t.id}`;
 function treeFor(ext) {
   const cat = F.categoryOf(ext);
   if (cat === 'image') return ext === 'gif' ? 'ImageGif' : 'Image';
+  if (cat === 'pdf') return 'Pdf';
   return cat === 'video' ? 'Video' : 'Audio';
 }
 
